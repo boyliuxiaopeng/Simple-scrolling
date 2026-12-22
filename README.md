@@ -4,7 +4,7 @@
 [![version](https://img.shields.io/badge/version-2.0.0-blue)](./Floating-GitHub-repo-maintenance-badge.user.js)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-这是一款轻量级的 Tampermonkey 用户脚本，可为快速页面导航添加一个可拖动的浮动面板--只需点击一下即可滚动到顶部、中部或底部。包含键盘快捷键、主题识别颜色、四种 SVG 图标样式和一个可视化设置对话框。
+可为网页页面添加一个可拖动的浮动面板。只需点击一下即可滚动到顶部、中部或底部，用以辅助鼠标滚轮的不足。包含键盘快捷键、主题识别颜色、四种 SVG 图标样式和一个可视化设置对话框。
 
 ## 特点
 
