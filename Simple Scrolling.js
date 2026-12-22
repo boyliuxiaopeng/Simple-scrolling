@@ -2,10 +2,10 @@
 // @name         Simple Scrolling
 // @name:zh-CN   简单滑块
 // @namespace    https://greasyfork.org/users/82488
-// @homepageURL  https://github.com/boyliuxiaopeng/Simple-scrolling/
-// @version      1.0.6
-// @description  Lightweight floating scroll helper with drag, shortcuts, theme colors, settings, and native dialog.
-// @description:zh-CN  轻量级悬浮滚动助手，为任意网页添加浮动的滑块，实现快速的上下滑动，支持拖拽、快捷键、主题配色、设置面板和原生设置对话框。
+// @website  https://github.com/boyliuxiaopeng/Simple-scrolling
+// @version      2.0.0
+// @description  Lightweight floating scroll helper with drag, shortcuts, theme colors, settings, and native dialog
+// @description:zh-CN  轻量级悬浮滚动助手，为任意网页添加浮动的滑块，实现快速的上下滑动，支持拖拽、快捷键、主题配色、设置面板和原生设置对话框
 // @author       暖色浮余生
 // @match        *://*/*
 // @run-at       document-idle
@@ -20,41 +20,44 @@
   'use strict';
 
   /*
-- 1. 常量与默认值 / CONSTANTS & DEFAULTS
+   * 1. 常量与默认值 / CONSTANTS & DEFAULTS
    */
 
   /** GM_* 和 localStorage 共用的存储键名。
--  Key used for both GM_* and localStorage. */
+   *  Key used for both GM_* and localStorage. */
   const STORAGE_KEY = 'ScrollHelperConfig';
 
   /** 悬浮面板的 DOM id，每个页面必须唯一。
--  DOM id of the floating panel. Must be unique per page. */
+   *  DOM id of the floating panel. Must be unique per page. */
   const PANEL_ID = 'scroll-helper-panel';
 
   /** 指针移动超过此距离 (px) 才认定为拖拽。
--  Minimum pointer movement (px) before a drag is recognised. */
+   *  Minimum pointer movement (px) before a drag is recognised. */
   const DRAG_THRESHOLD = 5;
 
   /** 图标风格循环顺序（右键/长按切换）。
--  Ordered list — decides the right-click / long-press cycle sequence. */
+   *  Ordered list — decides the right-click / long-press cycle sequence. */
   const ICON_STYLE_ORDER = ['outline', 'chevron', 'solid', 'rounded'];
 
   /** 设置对话框中两个快捷键的可选项。
--  Options shown in the settings dialog for the two shortcut keys. */
+   *  Options shown in the settings dialog for the two shortcut keys. */
   const TOP_KEY_OPTIONS = ['ArrowUp', 'PageUp', 'Home', 'k', 'K', 'w', 'W'];
   const BOTTOM_KEY_OPTIONS = ['ArrowDown', 'PageDown', 'End', 'j', 'J', 's', 'S'];
 
   /** 实时 MediaQueryList 对象——每次访问时重新求值。
--  Live MediaQueryList objects — evaluate on every access. */
+   *  Live MediaQueryList objects — evaluate on every access. */
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const prefersDarkScheme = window.matchMedia('(prefers-color-scheme: dark)');
 
   /**
-- 经过校验的默认回退值。所有写入 config 的值都会按下述范围校验。
-- Sanity-checked fallback values.
-- Every value written to config will be validated against the ranges below.
+   * 经过校验的默认回退值。所有写入 config 的值都会按下述范围校验。
+   * Sanity-checked fallback values.
+   * Every value written to config will be validated against the ranges below.
+   *
+   * 使用 Object.freeze 冻结，防止运行时意外篡改默认值。
+   * Frozen with Object.freeze to prevent accidental mutation at runtime.
    */
-  const defaultConfig = {
+  const defaultConfig = Object.freeze({
     scrollKeys: { top: 'ArrowUp', bottom: 'ArrowDown' },
     autoShow: true,
     iconSize: 18,          // px — 控制按钮尺寸 (iconSize+18) / controls button dimensions
@@ -70,17 +73,17 @@
     lightColor: '#007BFF',
     darkColor: '#444444',
     settingsColor: '#FFB800'
-  };
+  });
 
 
   /*
-- 2. 存储（GM_* 优先，localStorage 兜底） / STORAGE
+   * 2. 存储（GM_* 优先，localStorage 兜底） / STORAGE
    */
 
   /** 读取原始配置字符串。优先使用 GM 存储以跨站点共享设置；
--  无 GM 时回退到按域名的 localStorage。
--  Read raw config string. Prefers GM storage so settings are shared
--  across all sites; falls back to per-origin localStorage. */
+   *  无 GM 时回退到按域名的 localStorage。
+   *  Read raw config string. Prefers GM storage so settings are shared
+   *  across all sites; falls back to per-origin localStorage. */
   function readStoredConfig() {
     if (typeof GM_getValue === 'function') {
       return GM_getValue(STORAGE_KEY, '{}');
@@ -98,7 +101,7 @@
   }
 
   /** 解析存储的 JSON；任何异常均返回 {}，由默认值接管。
--  Parse stored JSON; return {} on any failure so defaults kick in. */
+   *  Parse stored JSON; return {} on any failure so defaults kick in. */
   function safeParseConfig() {
     try {
       return JSON.parse(readStoredConfig());
@@ -110,17 +113,17 @@
 
 
   /*
-- 3. 校验与合并 / VALIDATION & MERGE
+   * 3. 校验与合并 / VALIDATION & MERGE
    */
 
   /** 判断是否为普通对象（排除 null 与数组）。
--  Check whether a value is a plain object (excluding null and arrays). */
+   *  Check whether a value is a plain object (excluding null and arrays). */
   function isPlainObject(value) {
     return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
   }
 
   /** 将数值限制在 [min, max] 范围内；输入不是有效数字时返回 fallback。
--  Clamp a numeric value; return fallback when the input is not a finite number. */
+   *  Clamp a numeric value; return fallback when the input is not a finite number. */
   function clamp(value, min, max, fallback) {
     const number = Number(value);
     if (!Number.isFinite(number)) {
@@ -130,7 +133,7 @@
   }
 
   /** 只接受 CSS 合法的 #rgb / #rgba / #rrggbb / #rrggbbaa 十六进制颜色字符串。
--  Accept only valid CSS #rgb / #rgba / #rrggbb / #rrggbbaa hex colours. */
+   *  Accept only valid CSS #rgb / #rgba / #rrggbb / #rrggbbaa hex colours. */
   function sanitizeColor(value, fallback) {
     return typeof value === 'string' &&
       /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(value)
@@ -138,13 +141,20 @@
       : fallback;
   }
 
+  /** 将值安全转换为布尔，显式处理字符串 'false'/'0' 等，避免 Boolean('false') → true。
+   *  Safely coerce a value to boolean, explicitly handling 'false'/'0' etc. to avoid Boolean('false') → true. */
+  function toBool(value) {
+    if (value === true || value === 'true' || value === 1 || value === '1') return true;
+    return false;
+  }
+
   /**
-- 将存储的覆盖值深合并到 defaultConfig 中，并对每个字段做范围约束。
-- 这是所有配置流转的唯一入口——无论来自存储还是设置对话框。
+   * 将存储的覆盖值深合并到 defaultConfig 中，并对每个字段做范围约束。
+   * 这是所有配置流转的唯一入口——无论来自存储还是设置对话框。
    *
-- Deep-merge stored overrides into defaultConfig and constrain every
-- field.  This is the single funnel through which all config flows —
-- whether from storage or the settings dialog.
+   * Deep-merge stored overrides into defaultConfig and constrain every
+   * field.  This is the single funnel through which all config flows —
+   * whether from storage or the settings dialog.
    */
   function mergeConfig(rawConfig) {
     if (!isPlainObject(rawConfig)) {
@@ -185,9 +195,9 @@
     merged.iconStyle = ICON_STYLE_ORDER.includes(merged.iconStyle)
       ? merged.iconStyle
       : 'outline';
-    merged.autoShow   = Boolean(merged.autoShow);
-    merged.darkMode   = Boolean(merged.darkMode);
-    merged.keyEnabled = Boolean(merged.keyEnabled);
+    merged.autoShow   = toBool(merged.autoShow);
+    merged.darkMode   = toBool(merged.darkMode);
+    merged.keyEnabled = toBool(merged.keyEnabled);
 
     // 颜色安全性校验。
     // Color safety.
@@ -195,12 +205,12 @@
     merged.darkColor     = sanitizeColor(merged.darkColor,     defaultConfig.darkColor);
     merged.settingsColor = sanitizeColor(merged.settingsColor, defaultConfig.settingsColor);
 
-    // 快捷键不能为空字符串。
-    // Shortcut keys must be non-empty strings.
-    merged.scrollKeys.top    = typeof merged.scrollKeys.top === 'string' && merged.scrollKeys.top
+    // 快捷键必须在允许列表中，否则回退默认值。
+    // Shortcut keys must be in the allowed lists, otherwise fall back to defaults.
+    merged.scrollKeys.top = TOP_KEY_OPTIONS.includes(merged.scrollKeys.top)
       ? merged.scrollKeys.top
       : defaultConfig.scrollKeys.top;
-    merged.scrollKeys.bottom = typeof merged.scrollKeys.bottom === 'string' && merged.scrollKeys.bottom
+    merged.scrollKeys.bottom = BOTTOM_KEY_OPTIONS.includes(merged.scrollKeys.bottom)
       ? merged.scrollKeys.bottom
       : defaultConfig.scrollKeys.bottom;
 
@@ -208,12 +218,12 @@
   }
 
   /** 整个脚本唯一使用的可变配置对象。
--  The single mutable configuration object used by the entire script. */
+   *  The single mutable configuration object used by the entire script. */
   const config = mergeConfig(safeParseConfig());
 
 
   /*
-- 4. 可变运行时状态 / MUTABLE RUNTIME STATE
+   * 4. 可变运行时状态 / MUTABLE RUNTIME STATE
    */
 
   const state = {
@@ -228,30 +238,30 @@
 
 
   /*
-- 5. 滚动辅助函数 / SCROLLING HELPERS
+   * 5. 滚动辅助函数 / SCROLLING HELPERS
    */
 
   /** 实际控制视口滚动的元素。
--  The element that actually scrolls the viewport. */
+   *  The element that actually scrolls the viewport. */
   function getScrollRoot() {
     return document.scrollingElement || document.documentElement || document.body;
   }
 
   /** 最大垂直滚动距离（总可滚动高度 − 视口高度）。
--  Maximum vertical scroll offset (total scrollable height − viewport). */
+   *  Maximum vertical scroll offset (total scrollable height − viewport). */
   function getMaxScrollTop() {
     const root = getScrollRoot();
     return Math.max(0, root.scrollHeight - window.innerHeight);
   }
 
   /** 尊重操作系统的 "减少动态效果" 偏好设置。
--  Respect the OS "reduce motion" preference. */
+   *  Respect the OS "reduce motion" preference. */
   function getScrollBehavior() {
     return prefersReducedMotion.matches ? 'auto' : 'smooth';
   }
 
   /** 持久化当前配置。已包裹 try/catch，调用方无需自行处理异常。
--  Persist current config. Wrapped so callers don't each need try/catch. */
+   *  Persist current config. Wrapped so callers don't each need try/catch. */
   function saveConfig() {
     try {
       writeStoredConfig(JSON.stringify(config));
@@ -261,15 +271,15 @@
   }
 
   /** 当按钮应使用深色配色方案时返回 true。
--  True when buttons should use the dark color scheme. */
+   *  True when buttons should use the dark color scheme. */
   function shouldUseDarkMode() {
     return config.darkMode || prefersDarkScheme.matches;
   }
 
   /** 估算面板尺寸，确保拖拽时不会被拖出屏幕。
--  当面板已挂载时使用实测值，否则使用基于配置的计算值。
--  Estimate panel dimensions so dragging never pushes it off-screen.
--  Uses live measurements when the panel exists, otherwise calculated defaults. */
+   *  当面板已挂载时使用实测值，否则使用基于配置的计算值。
+   *  Estimate panel dimensions so dragging never pushes it off-screen.
+   *  Uses live measurements when the panel exists, otherwise calculated defaults. */
   function getPanelSize() {
     if (state.panel) {
       return {
@@ -283,7 +293,7 @@
   }
 
   /** 将面板位置限制在视口范围内，确保面板完全可见。
--  Clamp the position so the entire panel stays visible. */
+   *  Clamp the position so the entire panel stays visible. */
   function limitToViewport(position) {
     const { width, height } = getPanelSize();
     position.right  = clamp(position.right,  0,
@@ -293,7 +303,7 @@
   }
 
   /** 返回被限制在当前视口内的位置副本，不修改原始 config.iconPos。
--  Return a viewport-clamped copy of position without mutating config.iconPos. */
+   *  Return a viewport-clamped copy of position without mutating config.iconPos. */
   function getClampedPos(sourcePos) {
     const pos = { ...(sourcePos || config.iconPos) };
     limitToViewport(pos);
@@ -302,7 +312,7 @@
 
 
   /*
-- 6. 滚动动作 / SCROLL ACTIONS
+   * 6. 滚动动作 / SCROLL ACTIONS
    */
 
   function scrollToTop() {
@@ -319,15 +329,15 @@
 
 
   /*
-- 7. SVG 图标系统 / SVG ICON SYSTEM
+   * 7. SVG 图标系统 / SVG ICON SYSTEM
    */
 
   /** Outline 和 Chevron 共用的齿轮图标 (Feather, MIT)。
--  Shared gear icon used by Outline and Chevron (Feather, MIT). */
+   *  Shared gear icon used by Outline and Chevron (Feather, MIT). */
   const FEATHER_GEAR = '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>';
 
   /** Solid 和 Rounded 共用的实心路径集 (Material gear, Apache-2.0)。
--  Shared filled-path set used by Solid and Rounded (Material gear, Apache-2.0). */
+   *  Shared filled-path set used by Solid and Rounded (Material gear, Apache-2.0). */
   const FILLED_PATHS = {
     top:      '<path d="M12 6 L19 18 L5 18 Z"/>',
     middle:   '<rect x="4" y="10.5" width="16" height="3" rx="1.5"/>',
@@ -365,8 +375,8 @@
   };
 
   /**
-- 为单个按钮构建内联 <svg> 字符串。
-- Build an inline <svg> string for one button.
+   * 为单个按钮构建内联 <svg> 字符串。
+   * Build an inline <svg> string for one button.
    */
   function buildIcon(name, size) {
     const set = ICON_SETS[config.iconStyle] || ICON_SETS.outline;
@@ -382,7 +392,7 @@
   }
 
   /** 切换到下一个图标风格，持久化并重新渲染。
--  Advance to the next icon style, persist, and re-render. */
+   *  Advance to the next icon style, persist, and re-render. */
   function cycleIconStyle() {
     const idx = ICON_STYLE_ORDER.indexOf(config.iconStyle);
     config.iconStyle = ICON_STYLE_ORDER[(idx + 1) % ICON_STYLE_ORDER.length];
@@ -392,12 +402,18 @@
 
 
   /*
-- 8. 按钮工厂 / BUTTON FACTORY
+   * 8. 按钮工厂 / BUTTON FACTORY
    */
 
   /**
-- 创建一个带有内联 SVG、悬停/按下动画以及点击处理的 DOM 按钮。
-- Create one DOM button with inline SVG, hover/press animation, and click handling.
+   * 创建一个带有内联 SVG、悬停/按下动画以及点击处理的 DOM 按钮。
+   * 对于设置按钮（id === 'scroll-settings'），额外注册右键/长按切换图标风格的事件，
+   * 并通过 button._settingsCleanup 暴露清理函数，供 destroyPanel 调用。
+   *
+   * Create one DOM button with inline SVG, hover/press animation, and click handling.
+   * For the settings button (id === 'scroll-settings'), also registers right-click /
+   * long-press listeners for icon-style cycling, and exposes a cleanup function via
+   * button._settingsCleanup for destroyPanel.
    */
   function createButton(id, iconName, title, onClick) {
     var isSettingsButton = id === 'scroll-settings';
@@ -439,8 +455,11 @@
     button.addEventListener('mousedown', function () {
       button.style.transform = 'scale(0.94)';
     });
+    // mouseup 时检测指针是否仍在按钮上方，避免拖出后按钮卡在放大状态。
+    // On mouseup, check whether the pointer is still over the button to prevent
+    // a stuck enlarged state when releasing outside the button.
     button.addEventListener('mouseup', function () {
-      button.style.transform = 'scale(1.08)';
+      button.style.transform = button.matches(':hover') ? 'scale(1.08)' : 'scale(1)';
     });
     button.addEventListener('focus', function () {
       if (button.matches(':focus-visible')) {
@@ -464,16 +483,68 @@
       onClick();
     });
 
+    // ---- 设置按钮专属：右键 / 长按 切换图标风格 ----
+    // Settings button only: right-click / long-press to cycle icon style.
+    if (isSettingsButton) {
+      // 右键齿轮 → 切换图标风格（桌面端）
+      // Right-click the gear → cycle icon style (desktop)
+      button.addEventListener('contextmenu', function (event) {
+        event.preventDefault();
+        cycleIconStyle();
+      });
+
+      // 长按齿轮 → 切换图标风格（移动端，无右键）
+      // Long-press the gear → cycle icon style (mobile, no right-click)
+      (function () {
+        var pressTimer = null;
+
+        var onPressDown = function (event) {
+          if (event.button !== 0 && event.pointerType === 'mouse') return;
+          clearTimeout(pressTimer);
+          pressTimer = setTimeout(function () {
+            if (!state.isDragged) {
+              // 400ms 内阻止紧随其后的合成 click，避免面板重建后误打开设置。
+              // Suppress synthetic click within 400ms to avoid accidentally opening settings after panel rebuild.
+              state.suppressClickUntil = Date.now() + 400;
+              cycleIconStyle();
+            }
+          }, 600);
+        };
+
+        var clearPress = function () {
+          clearTimeout(pressTimer);
+          pressTimer = null;
+        };
+
+        button.addEventListener('pointerdown', onPressDown);
+        button.addEventListener('pointerup', clearPress);
+        button.addEventListener('pointercancel', clearPress);
+        button.addEventListener('pointerleave', clearPress);
+        button.addEventListener('contextmenu', clearPress);
+
+        // 暴露清理函数，供 destroyPanel 调用，确保事件监听不残留。
+        // Expose cleanup so destroyPanel can tear down these listeners.
+        button._settingsCleanup = function () {
+          button.removeEventListener('pointerdown', onPressDown);
+          button.removeEventListener('pointerup', clearPress);
+          button.removeEventListener('pointercancel', clearPress);
+          button.removeEventListener('pointerleave', clearPress);
+          button.removeEventListener('contextmenu', clearPress);
+          button._settingsCleanup = null;
+        };
+      })();
+    }
+
     return button;
   }
 
 
   /*
-- 9. 面板生命周期 / PANEL LIFECYCLE
+   * 9. 面板生命周期 / PANEL LIFECYCLE
    */
 
   /** 拆除所有事件监听并从 DOM 中移除面板。
--  Tear down all listeners and remove the panel from the DOM. */
+   *  Tear down all listeners and remove the panel from the DOM. */
   function destroyPanel() {
     if (typeof state.dragCleanup === 'function') {
       state.dragCleanup();
@@ -492,14 +563,20 @@
       state.mediaHandler = null;
     }
     if (state.panel) {
+      // 清理设置按钮上的长按 / 右键监听，避免内存泄漏。
+      // Tear down long-press / right-click listeners on the settings button to prevent memory leaks.
+      var settingsBtn = state.panel.querySelector('#scroll-settings');
+      if (settingsBtn && typeof settingsBtn._settingsCleanup === 'function') {
+        settingsBtn._settingsCleanup();
+      }
       state.panel.remove();
       state.panel = null;
     }
   }
 
   /**
-- 页面在顶部时隐藏面板（autoShow 模式）。
-- 关闭 autoShow 后面板始终可见。
+   * 页面在顶部时隐藏面板（autoShow 模式）。
+   * 关闭 autoShow 后面板始终可见。
    */
   function updatePanelVisibility() {
     if (!state.panel) return;
@@ -511,7 +588,7 @@
   }
 
   /** 绑定滚动与窗口大小变化的监听，并立即同步可见性状态。
--  Bind scroll + resize listeners and immediately sync visibility. */
+   *  Bind scroll + resize listeners and immediately sync visibility. */
   function bindScrollVisibility() {
     updatePanelVisibility();
 
@@ -538,7 +615,7 @@
 
 
   /*
-- 10. 指针事件拖拽系统 / POINTER-EVENT DRAG SYSTEM
+   * 10. 指针事件拖拽系统 / POINTER-EVENT DRAG SYSTEM
    */
 
   function bindDrag() {
@@ -626,11 +703,11 @@
 
 
   /*
-- 11. 设置对话框 / SETTINGS DIALOG
+   * 11. 设置对话框 / SETTINGS DIALOG
    */
 
   /** 根据深浅色模式返回对话框配色方案。
--  Return colour tokens for the settings dialog based on dark/light mode. */
+   *  Return colour tokens for the settings dialog based on dark/light mode. */
   function getDialogTheme(isDark) {
     if (isDark) {
       return {
@@ -661,7 +738,7 @@
   }
 
   /** 构建设置表单 HTML。所有 ID 均有前缀以避免与宿主页面冲突。
--  Build the settings form HTML. All IDs are prefixed to avoid clashes. */
+   *  Build the settings form HTML. All IDs are prefixed to avoid clashes. */
   function buildSettingsHtml(colorPresets, theme) {
     var inputStyle = `background:${theme.inputBg};color:${theme.text};border:1px solid ${theme.inputBorder};border-radius:4px;padding:3px 6px`;
     var presetBtnStyle = `padding:8px 12px;background:${theme.btnBg};color:${theme.text};border:1px solid ${theme.btnBorder};border-radius:4px;cursor:pointer;font-size:12px`;
@@ -764,8 +841,8 @@
   }
 
   /**
-- 从已打开的设置弹窗中读取每个字段、校验后写入 config。
-- Read every field from the open settings dialog, validate, and write to config.
+   * 从已打开的设置弹窗中读取每个字段、校验后写入 config。
+   * Read every field from the open settings dialog, validate, and write to config.
    */
   function applySettingsFromDialog(popup) {
     var field = function (id) { return popup.querySelector('#' + id); };
@@ -782,9 +859,13 @@
     config.settingsColor  = sanitizeColor(field('set-settingsColor').value, defaultConfig.settingsColor);
     config.autoShow       = field('set-autoShow').checked;
     config.keyEnabled     = field('set-keyEnabled').checked;
-    config.scrollKeys.top    = field('set-scrollKeyTop').value    || defaultConfig.scrollKeys.top;
-    config.scrollKeys.bottom = field('set-scrollKeyBottom').value || defaultConfig.scrollKeys.bottom;
     config.darkMode       = field('set-darkMode').checked;
+    // 快捷键必须在允许列表中，否则回退默认值。
+    // Shortcut keys must be in the allowed lists, otherwise fall back to defaults.
+    config.scrollKeys.top = TOP_KEY_OPTIONS.includes(field('set-scrollKeyTop').value)
+      ? field('set-scrollKeyTop').value : defaultConfig.scrollKeys.top;
+    config.scrollKeys.bottom = BOTTOM_KEY_OPTIONS.includes(field('set-scrollKeyBottom').value)
+      ? field('set-scrollKeyBottom').value : defaultConfig.scrollKeys.bottom;
     saveConfig();
   }
 
@@ -873,7 +954,7 @@
 
 
   /*
-- 12. Tampermonkey 扩展菜单 / TAMPERMONKEY MENU
+   * 12. Tampermonkey 扩展菜单 / TAMPERMONKEY MENU
    */
 
   function registerMenuCommands() {
@@ -908,7 +989,7 @@
 
 
   /*
-- 13. 键盘快捷键 / KEYBOARD SHORTCUTS
+   * 13. 键盘快捷键 / KEYBOARD SHORTCUTS
    */
 
   function bindShortcuts() {
@@ -943,7 +1024,7 @@
 
 
   /*
-- 14. 面板创建 / PANEL CREATION
+   * 14. 面板创建 / PANEL CREATION
    */
 
   function createPanel() {
@@ -972,49 +1053,17 @@
     panel.appendChild(createButton('scroll-top',      'top',      'Scroll to top / 滚动到顶部',    scrollToTop));
     panel.appendChild(createButton('scroll-mid',      'middle',   'Scroll to middle / 滚动到中间', scrollToMiddle));
     panel.appendChild(createButton('scroll-bottom',   'bottom',   'Scroll to bottom / 滚动到底部', scrollToBottom));
-
-    var settingsButton = createButton(
+    panel.appendChild(createButton(
       'scroll-settings', 'settings',
       'Open settings (right-click or long-press to cycle icon style) / 打开设置（右键或长按切换图标风格）',
       openSettings
-    );
-
-    // 右键齿轮 → 切换图标风格（桌面端）
-    settingsButton.addEventListener('contextmenu', function (event) {
-      event.preventDefault();
-      cycleIconStyle();
-    });
-
-    // 长按齿轮 → 切换图标风格（移动端，无右键）
-    (function () {
-      var pressTimer = null;
-      settingsButton.addEventListener('pointerdown', function (event) {
-        if (event.button !== 0 && event.pointerType === 'mouse') return;
-        clearTimeout(pressTimer);
-        pressTimer = setTimeout(function () {
-          if (!state.isDragged) {
-            // 400ms 内阻止紧随其后的合成 click，避免面板重建后误打开设置。
-            state.suppressClickUntil = Date.now() + 400;
-            cycleIconStyle();
-          }
-        }, 600);
-      });
-      var clearPress = function () {
-        clearTimeout(pressTimer);
-        pressTimer = null;
-      };
-      settingsButton.addEventListener('pointerup',     clearPress);
-      settingsButton.addEventListener('pointercancel', clearPress);
-      settingsButton.addEventListener('pointerleave',  clearPress);
-      settingsButton.addEventListener('contextmenu',   clearPress);
-    })();
-
-    panel.appendChild(settingsButton);
+    ));
 
     document.body.appendChild(panel);
     state.panel = panel;
 
     // 挂载后用实测尺寸重新计算显示位置，但不篡改原始 config.iconPos。
+    // Recalculate display position with measured dimensions, without mutating config.iconPos.
     var finalPos = getClampedPos();
     panel.style.right  = `${finalPos.right}px`;
     panel.style.bottom = `${finalPos.bottom}px`;
@@ -1022,7 +1071,7 @@
 
 
   /*
-- 15. RENDER——重建 UI 的唯一入口
+   * 15. RENDER——重建 UI 的唯一入口
    */
 
   function render() {
@@ -1040,7 +1089,7 @@
 
 
   /*
-- 16. 启动 / BOOTSTRAP
+   * 16. 启动 / BOOTSTRAP
    */
 
   function init() {
@@ -1050,4 +1099,9 @@
   }
 
   if (document.readyState === 'loading') {
-    window.addEventListener('DOMContentLoaded', init
+    window.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+
+})();
