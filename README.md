@@ -27,15 +27,15 @@
 
 ## 简单使用
 
-| Action             | How                                                      |
-| ------------------ | -------------------------------------------------------- |
-| 滚动到最上面      | Click **↑**                                              |
-| 滚动到中间        | Click **─**                                              |
-| 滚动到最下面      | Click **↓**                                              |
-| 打开设置          | Click **⚙**                                              |
-| 图标风格          | **Right-click** ⚙ (desktop) or **long-press** ⚙ (mobile) |
-| 移动面板          | **Drag** any button                                      |
-| 快捷键            | `Ctrl + ↑` / `Ctrl + ↓` (customizable)                   |
+| Action             | How                                                        |
+| ------------------ | ---------------------------------------------------------- |
+| 滚动到最上面        | Click **↑**                                                |
+| 滚动到中间          | Click **─**                                                |
+| 滚动到最下面        | Click **↓**                                                |
+| 打开设置            | Click **⚙**                                               |
+| 图标风格            | **Right-click** ⚙ (desktop) or **long-press** ⚙ (mobile) |
+| 移动面板            | **Drag** any button                                       |
+| 快捷键              | `Ctrl + ↑` / `Ctrl + ↓` (customizable)                    |
 
 ### 详细设置
 
